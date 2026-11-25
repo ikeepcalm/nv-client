@@ -19,7 +19,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
-import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackType;
@@ -41,15 +40,13 @@ public class NexusVeilClient implements ClientModInitializer {
         // walk in it. The other way round and every step is resolved against last tick's deck.
         ClientTickEvents.START_CLIENT_TICK.register(client -> ClientFleet.latch());
         ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
-        LevelRenderEvents.AFTER_OPAQUE_TERRAIN.register(context -> ShipDrawPass.draw(
-                context.levelState().cameraRenderState, ChunkSectionLayerGroup.OPAQUE));
+        // The draw itself runs inside vanilla's terrain pass (ChunkSectionsToRenderMixin); this hands it the camera.
+        LevelRenderEvents.START_MAIN.register(context -> ShipDrawPass.frame(context.levelState().cameraRenderState));
         LevelRenderEvents.COLLECT_SUBMITS.register(ShipPick::draw);
         LevelRenderEvents.COLLECT_SUBMITS.register(Vfx::draw);
         LevelRenderEvents.COLLECT_SUBMITS.register(ShipShaderPass::draw);
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(MOD_ID, "impact_frame"), ImpactFrame::render);
-        LevelRenderEvents.BEFORE_TRANSLUCENT_TERRAIN.register(context -> ShipDrawPass.draw(
-                context.levelState().cameraRenderState, ChunkSectionLayerGroup.TRANSLUCENT));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
                 dispatcher.register(ClientCommands.literal("nvclient")
                         .executes(command -> {

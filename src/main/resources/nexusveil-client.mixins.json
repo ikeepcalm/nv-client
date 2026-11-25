@@ -11,6 +11,7 @@
     "LivingEntityClimbMixin",
     "LocalPlayerCarryMixin",
     "CameraShakeMixin",
+    "ChunkSectionsToRenderMixin",
     "MinecraftPickMixin"
   ],
   "injectors": {

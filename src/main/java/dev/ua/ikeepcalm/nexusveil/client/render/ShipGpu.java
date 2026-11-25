@@ -1,6 +1,6 @@
 package dev.ua.ikeepcalm.nexusveil.client.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.ua.ikeepcalm.nexusveil.client.NvLog;
 import lombok.Data;

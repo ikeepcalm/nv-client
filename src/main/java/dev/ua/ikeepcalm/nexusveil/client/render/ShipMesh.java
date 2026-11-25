@@ -1,7 +1,7 @@
 package dev.ua.ikeepcalm.nexusveil.client.render;
 
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import lombok.Data;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 
