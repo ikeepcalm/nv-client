@@ -5,8 +5,9 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.ua.ikeepcalm.nexusveil.client.NvLog;
 import dev.ua.ikeepcalm.nexusveil.client.net.NvNetworking;
@@ -32,11 +33,15 @@ public class ShipDrawPass {
 
     private static boolean broken;
     private static CameraRenderState camera;
+    private static long frames;
+    private static long hookedAt = -1;
     private static int piecesLastFrame;
     private static int batchesLastFrame;
 
+    // Proof, not intent: true only while the terrain hook is actually being reached. A renderer that bypasses it
+    // (another terrain mod, a future vanilla) leaves this false, so no hull is announced and the server keeps its rig.
     public static boolean usable() {
-        return !broken;
+        return !broken && hookedAt >= 0 && frames - hookedAt <= 2;
     }
 
     public static int piecesLastFrame() {
@@ -50,32 +55,38 @@ public class ShipDrawPass {
     // The camera of the frame about to draw terrain; read by the draw, which vanilla's own pass calls into.
     public static void frame(CameraRenderState camera) {
         ShipDrawPass.camera = camera;
+        frames++;
         piecesLastFrame = 0;
         batchesLastFrame = 0;
     }
 
-    // Called from inside vanilla's terrain pass (ChunkSectionsToRenderMixin): 26.3 refuses a second pass while
-    // one is open, so the hull is drawn in vanilla's, with its sampler, atlas, lightmap and pipeline override.
-    public static void draw(ChunkSectionLayer[] layers, RenderPass pass, @Nullable RenderPipeline override,
-                            GpuTextureView atlas, GpuBufferSlice vanillaTerrain) {
+    // Called right after the terrain renderer's renderGroup, inside its open pass (LevelRendererTerrainMixin): 26.3
+    // refuses a second pass while one is open. Samplers are bound here because Sodium's draw leaves its own bound.
+    public static void draw(ChunkSectionLayer[] layers, RenderPass pass, GpuSampler sampler, GpuTextureView atlas,
+                            @Nullable GpuBufferSlice vanillaTerrain) {
+        hookedAt = frames;
         if (broken || camera == null || ClientFleet.size() == 0 || Shaders.active()) {
             return;
         }
         try {
-            render(layers, pass, override, atlas);
+            pass.setUniform("Sampler0", atlas, sampler);
+            pass.setUniform("Sampler2", Minecraft.getInstance().gameRenderer.lightmap(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            render(layers, pass, atlas);
         } catch (RuntimeException | LinkageError e) {
             // Standing down stops a stack trace per frame and makes the server put its own rig back.
             broken = true;
             NvLog.LOG.error("Hull rendering failed; handing the ships back to the server", e);
             NvNetworking.stand("renderer threw: " + e);
         } finally {
-            // Whatever vanilla draws next in this pass reads the terrain transform it set, not a hull's.
-            pass.setUniform("TerrainUniform", vanillaTerrain);
+            // Whatever draws next in this pass reads the terrain transform vanilla set, not a hull's. Sodium has none.
+            if (vanillaTerrain != null) {
+                pass.setUniform("TerrainUniform", vanillaTerrain);
+            }
         }
     }
 
-    private static void render(ChunkSectionLayer[] layers, RenderPass pass, @Nullable RenderPipeline override,
-                               GpuTextureView atlas) {
+    private static void render(ChunkSectionLayer[] layers, RenderPass pass, GpuTextureView atlas) {
         CameraRenderState camera = ShipDrawPass.camera;
         List<Section> sections = collect(camera, layers);
         if (sections.isEmpty()) {
@@ -121,7 +132,7 @@ public class ShipDrawPass {
                 continue;
             }
             // Never the multidraw pipeline: it reads ChunkPosition from a vertex buffer we do not have.
-            pass.setPipeline(RenderSystem.getCompiledPipeline(override != null ? override : layer.pipeline(false)));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(layer.pipeline(false)));
             // Both must be named as per-draw uniforms or the pass refuses the draw.
             pass.drawMultipleIndexed(draws, indices, indexType, List.of("ChunkSection", "TerrainUniform"),
                     new GpuBufferSlice[][]{slices, terrain});
