@@ -18,6 +18,7 @@ public class FxDraw {
     private final Vector3f right;
     private final Vector3f up;
     private int light;
+    private float shade = 1f;
 
     public FxDraw(PoseStack.Pose pose, VertexConsumer consumer, Vec3 camera, Vector3fc left, Vector3fc up, int light) {
         this.pose = pose;
@@ -30,6 +31,16 @@ public class FxDraw {
 
     public void light(int light) {
         this.light = light;
+    }
+
+    // Darkens every colour written after it: lit effects draw through a type that ignores the lightmap, so the light
+    // they stand in is applied here instead.
+    public void dim(float shade) {
+        this.shade = shade;
+    }
+
+    private int channel(int rgb, int shift) {
+        return (int) (((rgb >> shift) & 0xFF) * this.shade);
     }
 
     public Vec3 camera() {
@@ -93,7 +104,7 @@ public class FxDraw {
     private void uv(Vec3 at, float u, float v, int rgb, float alpha) {
         this.consumer.addVertex(this.pose, (float) (at.x - this.camera.x), (float) (at.y - this.camera.y),
                         (float) (at.z - this.camera.z))
-                .setColor((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, (int) (255 * Math.clamp(alpha, 0f, 1f)))
+                .setColor(channel(rgb, 16), channel(rgb, 8), channel(rgb, 0), (int) (255 * Math.clamp(alpha, 0f, 1f)))
                 .setUv(u, v)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(this.light)
@@ -155,7 +166,7 @@ public class FxDraw {
     private void vertex(Vec3 at, float dx, float dy, float dz, int rgb, float alpha) {
         this.consumer.addVertex(this.pose, (float) (at.x - this.camera.x) + dx, (float) (at.y - this.camera.y) + dy,
                         (float) (at.z - this.camera.z) + dz)
-                .setColor((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, (int) (255 * Math.clamp(alpha, 0f, 1f)))
+                .setColor(channel(rgb, 16), channel(rgb, 8), channel(rgb, 0), (int) (255 * Math.clamp(alpha, 0f, 1f)))
                 .setUv(0.5f, 0.5f)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(this.light)

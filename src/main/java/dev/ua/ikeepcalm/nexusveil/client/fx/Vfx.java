@@ -3,6 +3,7 @@ package dev.ua.ikeepcalm.nexusveil.client.fx;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -48,6 +49,15 @@ public class Vfx {
         SPAWNED.clear();
     }
 
+    // The world's light where the effect stands, as the lightmap would give it: block light, or sky light less the night.
+    private static void lightAt(FxDraw draw, ClientLevel level, Fx fx) {
+        int coords = LightCoordsUtil.getLightCoords(level, BlockPos.containing(fx.at().add(0, 0.5, 0)));
+        int sky = Math.max(0, LightCoordsUtil.sky(coords) - level.getSkyDarken());
+        float light = Math.max(LightCoordsUtil.block(coords), sky) / 15f;
+        draw.light(coords);
+        draw.dim(0.15f + 0.85f * light);
+    }
+
     public static void draw(LevelRenderContext context) {
         Minecraft minecraft = Minecraft.getInstance();
         if (ACTIVE.isEmpty() || minecraft.level == null) {
@@ -62,11 +72,13 @@ public class Vfx {
                 visible.add(fx);
             }
         }
+        // Lit effects too go through the emissive type: entityTranslucent writes depth, and these are submitted before
+        // the water is drawn, so every puff of gun smoke cut a hole in the sea behind it. The light is applied by hand.
         context.submitNodeCollector().order(900).submitCustomGeometry(context.poseStack(),
-                RenderTypes.entityTranslucent(WHITE), (pose, consumer) -> {
+                RenderTypes.entityTranslucentEmissive(WHITE), (pose, consumer) -> {
                     FxDraw draw = new FxDraw(pose, consumer, eye, camera.leftVector(), camera.upVector(), 0);
                     for (Fx fx : visible) {
-                        draw.light(LightCoordsUtil.getLightCoords(minecraft.level, BlockPos.containing(fx.at().add(0, 0.5, 0))));
+                        lightAt(draw, minecraft.level, fx);
                         fx.lit(draw, fx.age + partial);
                     }
                 });
@@ -81,10 +93,10 @@ public class Vfx {
             List<Fx> glowing = users.stream().filter(Fx::sheetGlows).toList();
             if (!lit.isEmpty()) {
                 context.submitNodeCollector().order(899).submitCustomGeometry(context.poseStack(),
-                        RenderTypes.entityTranslucent(sheet), (pose, consumer) -> {
+                        RenderTypes.entityTranslucentEmissive(sheet), (pose, consumer) -> {
                             FxDraw draw = new FxDraw(pose, consumer, eye, camera.leftVector(), camera.upVector(), 0);
                             for (Fx fx : lit) {
-                                draw.light(LightCoordsUtil.getLightCoords(minecraft.level, BlockPos.containing(fx.at().add(0, 0.5, 0))));
+                                lightAt(draw, minecraft.level, fx);
                                 fx.sheet(draw, fx.age + partial);
                             }
                         });

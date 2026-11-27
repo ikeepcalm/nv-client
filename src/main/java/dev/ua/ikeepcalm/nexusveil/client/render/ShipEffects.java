@@ -41,7 +41,9 @@ public class ShipEffects {
         switch (effect.getKind()) {
             case CANNON -> {
                 Vfx.add(new MuzzleBlast(at, direction));
-                punch(at, 1.0f, 2.2f);
+                // the gunner sits a block behind the muzzle: a full impact frame and a hard shake on his own shot made
+                // firing feel like the blow and the far hit like nothing, so the frame is kept for hits
+                kick(at, 0.6f);
             }
             case HIT -> {
                 Vfx.add(new HullHit(at, direction, blockOf(level, effect.getBlock()).getMapColor(level, BlockPos.ZERO).col, surface(level)));
@@ -79,6 +81,17 @@ public class ShipEffects {
     public static void clear() {
         Vfx.clear();
         HullWake.clear();
+    }
+
+    private static void kick(Vec3 at, float shakeDegrees) {
+        var viewer = Minecraft.getInstance().getCameraEntity();
+        if (viewer == null || !NvSettings.get().isShake()) {
+            return;
+        }
+        double distance = viewer.position().distanceTo(at);
+        if (distance <= FRAME_REACH) {
+            CameraShake.kick(shakeDegrees * (float) (1.0 - distance / FRAME_REACH), 220);
+        }
     }
 
     private static void punch(Vec3 at, float strength, float shakeDegrees) {
