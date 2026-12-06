@@ -59,7 +59,7 @@ public class ShipCarry {
         frameYaw = yaw;
     }
 
-    private static ClientShip aboard(LocalPlayer player) {
+    public static ClientShip aboard(LocalPlayer player) {
         if (player.getAbilities().flying || player.isSpectator() || player.isPassenger()
                 || ClientFleet.size() == 0) {
             return null;

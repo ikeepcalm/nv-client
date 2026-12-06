@@ -1,9 +1,12 @@
 package dev.ua.ikeepcalm.nexusveil.client.net;
 
 import dev.ua.ikeepcalm.nexusveil.client.NvLog;
+import dev.ua.ikeepcalm.nexusveil.client.collision.ShipClaim;
 import dev.ua.ikeepcalm.nexusveil.client.config.NvSettings;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipEffects;
 import dev.ua.ikeepcalm.nexusveil.client.ship.ClientFleet;
+import dev.ua.ikeepcalm.nexusveil.core.net.NvAboard;
+import dev.ua.ikeepcalm.nexusveil.core.net.NvCorrect;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvEffect;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvGeometry;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvGeometryRequest;
@@ -58,6 +61,7 @@ public class NvNetworking {
         receive(NvPayloads.SHIP_REMOVE, payload -> ClientFleet.remove(NvShipRemove.decode(payload)));
         receive(NvPayloads.GEOMETRY, payload -> ClientFleet.geometry(NvGeometry.decode(payload)));
         receive(NvPayloads.EFFECT, payload -> ShipEffects.play(NvEffect.decode(payload)));
+        receive(NvPayloads.CORRECT, payload -> ShipClaim.correct(NvCorrect.decode(payload)));
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> hello());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
@@ -87,6 +91,10 @@ public class NvNetworking {
 
     public static void requestGeometry(int handle, String cachedDigest) {
         send(NvPayloads.GEOMETRY_REQUEST, new NvGeometryRequest(handle, cachedDigest).encode());
+    }
+
+    public static void aboard(NvAboard claim) {
+        send(NvPayloads.ABOARD, claim.encode());
     }
 
     public static void ready(int handle, boolean drawing) {
@@ -125,6 +133,7 @@ public class NvNetworking {
         payloadsIn = 0;
         bytesIn = 0;
         bytesOut = 0;
+        ShipClaim.reset();
         ClientFleet.clear();
     }
 

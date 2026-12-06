@@ -159,6 +159,11 @@ public class ClientShip {
         return this.received.isEmpty() ? Vec3d.ZERO : this.received.peekLast().getVelocity();
     }
 
+    // The server tick the current pose was replayed from: what a claim resolved against.
+    public long poseTick() {
+        return Double.isNaN(this.clock) ? tick() : (long) Math.floor(this.clock);
+    }
+
     public long tick() {
         return this.received.isEmpty() ? 0L : this.received.peekLast().getTick();
     }

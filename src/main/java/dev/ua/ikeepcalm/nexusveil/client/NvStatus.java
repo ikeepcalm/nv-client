@@ -1,6 +1,7 @@
 package dev.ua.ikeepcalm.nexusveil.client;
 
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCarry;
+import dev.ua.ikeepcalm.nexusveil.client.collision.ShipClaim;
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCollision;
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCollision.Site;
 import dev.ua.ikeepcalm.nexusveil.client.net.NvNetworking;
@@ -74,6 +75,10 @@ public class NvStatus {
                 ShipCollision.shapes(Site.LITHIUM)));
         line(source, "carry", ShipCarry.carries()
                 + " ticks carried");
+        line(source, "aboard", ShipClaim.lastLocal() == null ? "not aboard a drawn hull" : "local %.2f %.2f %.2f".formatted(
+                ShipClaim.lastLocal().getX(), ShipClaim.lastLocal().getY(), ShipClaim.lastLocal().getZ()));
+        line(source, "claims", ShipClaim.sent() + " sent, " + ShipClaim.corrections() + " corrected"
+                + (ShipClaim.lastCorrection() == null ? "" : ", last " + ShipClaim.lastCorrection()));
         line(source, "fps", String.valueOf(Minecraft.getInstance().getFps()));
     }
 

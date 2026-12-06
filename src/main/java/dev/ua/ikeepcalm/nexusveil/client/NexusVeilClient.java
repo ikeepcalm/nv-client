@@ -1,5 +1,6 @@
 package dev.ua.ikeepcalm.nexusveil.client;
 
+import dev.ua.ikeepcalm.nexusveil.client.collision.ShipClaim;
 import dev.ua.ikeepcalm.nexusveil.client.config.NvSettings;
 import dev.ua.ikeepcalm.nexusveil.client.fx.ImpactFrame;
 import dev.ua.ikeepcalm.nexusveil.client.fx.Vfx;
@@ -76,5 +77,7 @@ public class NexusVeilClient implements ClientModInitializer {
                 NvNetworking.ready(ship.handle(), ship.announced());
             }
         }
+        // After the player's own tick: the claim is where they ended up, in the frame they walked in.
+        ShipClaim.tick();
     }
 }
