@@ -20,6 +20,7 @@ import lombok.Data;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.DynamicGpuData;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -87,11 +88,13 @@ public class ShipDrawPass {
         }
     }
 
+    // oitStage is null outside improved transparency, and one of its three stages inside it.
     @Data
     public static class Flags {
         private final boolean improvedFog;
         private final boolean cloudsInFog;
         private final boolean wireframe;
+        private final @Nullable OitStage oitStage;
         private final boolean waterMask;
     }
 
@@ -126,7 +129,7 @@ public class ShipDrawPass {
         for (ChunkSectionLayer layer : layers) {
             // Never the multidraw pipeline: it reads ChunkPosition from a vertex buffer we do not have.
             pass.setPipeline(RenderSystem.getCompiledPipeline(layer.pipeline(false, flags.isImprovedFog(),
-                    flags.isCloudsInFog(), flags.isWireframe(), null, flags.isWaterMask()), pass.activeSubpass()));
+                    flags.isCloudsInFog(), flags.isWireframe(), flags.getOitStage(), flags.isWaterMask()), pass.activeSubpass()));
             pass.setIndexBuffer(indices, indexType);
             GpuBuffer bound = null;
             List<RenderPass.Draw<GpuBufferSlice[][]>> draws = new ArrayList<>();
