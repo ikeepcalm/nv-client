@@ -6,7 +6,7 @@ import dev.ua.ikeepcalm.nexusveil.client.ship.ClientFleet;
 import dev.ua.ikeepcalm.nexusveil.client.ship.ClientShip;
 import dev.ua.ikeepcalm.nexusveil.core.physics.ShipPose;
 import dev.ua.ikeepcalm.nexusveil.core.render.ShipDrawTransform;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -37,7 +37,7 @@ public class ShipShaderPass {
         }
     }
 
-    public static void draw(LevelRenderContext context) {
+    public static void draw(LevelSubmitContext context) {
         if (broken || ClientFleet.size() == 0 || !Shaders.active()) {
             return;
         }
@@ -56,7 +56,7 @@ public class ShipShaderPass {
         }
     }
 
-    private static void submit(LevelRenderContext context, ShipQuads quads, ShipPose pose, Vec3 camera) {
+    private static void submit(LevelSubmitContext context, ShipQuads quads, ShipPose pose, Vec3 camera) {
         Matrix4f rotation = ShipDrawTransform.hullRotation(pose);
         Vector3f origin = ShipDrawTransform.pivotedOrigin(pose.getTransform(), rotation, pose.getRollCentre());
         double dx = origin.x - camera.x;

@@ -62,8 +62,9 @@ public class ShipDrawPass {
 
     // Called right after the terrain renderer's renderGroup, inside its open pass (LevelRendererTerrainMixin): 26.3
     // refuses a second pass while one is open. Samplers are bound here because Sodium's draw leaves its own bound.
+    // The pipeline flags are the ones vanilla drew its own terrain with, so the variant compiled is one it already has.
     public static void draw(ChunkSectionLayer[] layers, RenderPass pass, GpuSampler sampler, GpuTextureView atlas,
-                            @Nullable GpuBufferSlice vanillaTerrain) {
+                            @Nullable GpuBufferSlice vanillaTerrain, Flags flags) {
         hookedAt = frames;
         if (broken || camera == null || ClientFleet.size() == 0 || Shaders.active()) {
             return;
@@ -72,7 +73,7 @@ public class ShipDrawPass {
             pass.setUniform("Sampler0", atlas, sampler);
             pass.setUniform("Sampler2", Minecraft.getInstance().gameRenderer.lightmap(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            render(layers, pass, atlas);
+            render(layers, pass, atlas, flags);
         } catch (RuntimeException | LinkageError e) {
             // Standing down stops a stack trace per frame and makes the server put its own rig back.
             broken = true;
@@ -86,7 +87,15 @@ public class ShipDrawPass {
         }
     }
 
-    private static void render(ChunkSectionLayer[] layers, RenderPass pass, GpuTextureView atlas) {
+    @Data
+    public static class Flags {
+        private final boolean improvedFog;
+        private final boolean cloudsInFog;
+        private final boolean wireframe;
+        private final boolean waterMask;
+    }
+
+    private static void render(ChunkSectionLayer[] layers, RenderPass pass, GpuTextureView atlas, Flags flags) {
         CameraRenderState camera = ShipDrawPass.camera;
         List<Section> sections = collect(camera, layers);
         if (sections.isEmpty()) {
@@ -95,55 +104,70 @@ public class ShipDrawPass {
 
         // The hull's transform rides in TerrainUniform's ModelViewMat, written once per section. ChunkPosition is
         // the camera block, so terrain.vsh's (ChunkPosition - CameraBlockPos) is zero and the matrix is all of it.
+        // BufferStartOffsets is where this section's faces and baked quads start in its hull's texel buffer.
         DynamicGpuData data = RenderSystem.getDynamicUniforms();
         DynamicGpuData.ChunkSectionInfo[] infos = new DynamicGpuData.ChunkSectionInfo[sections.size()];
         GpuBufferSlice[] terrain = new GpuBufferSlice[sections.size()];
+        int maxIndices = 0;
         for (int i = 0; i < sections.size(); i++) {
+            ShipGpu.Piece piece = sections.get(i).getPiece();
             infos[i] = new DynamicGpuData.ChunkSectionInfo(
-                    camera.blockPos.getX(), camera.blockPos.getY(), camera.blockPos.getZ(), 1.0f);
+                    camera.blockPos.getX(), camera.blockPos.getY(), camera.blockPos.getZ(), 1.0f,
+                    piece.getFaceStart(), piece.getBakedStart());
             terrain[i] = data.writeTerrainTransform(sections.get(i).getModelView(), atlas.getWidth(0), atlas.getHeight(0));
+            maxIndices = Math.max(maxIndices, piece.getIndexCount());
         }
         GpuBufferSlice[] slices = data.writeChunkSections(infos);
 
-        int maxIndices = 0;
-        for (Section section : sections) {
-            maxIndices = Math.max(maxIndices, section.getPiece().getIndexCount());
-        }
         RenderSystem.AutoStorageIndexBuffer shared = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         GpuBuffer indices = shared.getBuffer(maxIndices);
         IndexType indexType = shared.type();
 
         for (ChunkSectionLayer layer : layers) {
+            // Never the multidraw pipeline: it reads ChunkPosition from a vertex buffer we do not have.
+            pass.setPipeline(RenderSystem.getCompiledPipeline(layer.pipeline(false, flags.isImprovedFog(),
+                    flags.isCloudsInFog(), flags.isWireframe(), null, flags.isWaterMask()), pass.activeSubpass()));
+            pass.setIndexBuffer(indices, indexType);
+            GpuBuffer bound = null;
             List<RenderPass.Draw<GpuBufferSlice[][]>> draws = new ArrayList<>();
             for (int i = 0; i < sections.size(); i++) {
                 Section section = sections.get(i);
                 if (section.getLayer() != layer) {
                     continue;
                 }
+                // One texel buffer per hull, bound whole: flush the batch whenever the next section is another hull's.
+                if (section.getVertices() != bound) {
+                    flush(pass, draws, slices, terrain);
+                    bound = section.getVertices();
+                    pass.setUniform("TerrainVertexBuffer", bound);
+                }
                 int slot = i;
-                draws.add(new RenderPass.Draw<>(0, section.getPiece().getVertices(), null, null,
-                        0, section.getPiece().getIndexCount(), 0,
+                draws.add(new RenderPass.Draw<>(0, section.getPiece().getIndexCount(), 0,
                         (uniforms, uploader) -> {
                             uploader.setUniform("ChunkSection", uniforms[0][slot]);
                             uploader.setUniform("TerrainUniform", uniforms[1][slot]);
                         }));
             }
-            if (draws.isEmpty()) {
-                continue;
-            }
-            // Never the multidraw pipeline: it reads ChunkPosition from a vertex buffer we do not have.
-            pass.setPipeline(RenderSystem.getCompiledPipeline(layer.pipeline(false)));
-            // Both must be named as per-draw uniforms or the pass refuses the draw.
-            pass.drawMultipleIndexed(draws, indices, indexType, List.of("ChunkSection", "TerrainUniform"),
-                    new GpuBufferSlice[][]{slices, terrain});
-            piecesLastFrame += draws.size();
-            batchesLastFrame++;
+            flush(pass, draws, slices, terrain);
         }
+    }
+
+    private static void flush(RenderPass pass, List<RenderPass.Draw<GpuBufferSlice[][]>> draws,
+                              GpuBufferSlice[] slices, GpuBufferSlice[] terrain) {
+        if (draws.isEmpty()) {
+            return;
+        }
+        // Both must be named as per-draw uniforms or the pass refuses the draw.
+        pass.drawMultipleIndexed(draws, List.of("ChunkSection", "TerrainUniform"), new GpuBufferSlice[][]{slices, terrain});
+        piecesLastFrame += draws.size();
+        batchesLastFrame++;
+        draws.clear();
     }
 
     @Data
     private static class Section {
         private final ChunkSectionLayer layer;
+        private final GpuBuffer vertices;
         private final ShipGpu.Piece piece;
         private final Matrix4f modelView;
     }
@@ -169,7 +193,7 @@ public class ShipDrawPass {
                             new Vec3d(piece.getLocalX(), piece.getLocalY(), piece.getLocalZ()),
                             cameraWorld, camera.blockPos.getX(), camera.blockPos.getY(), camera.blockPos.getZ());
                     // Fresh matrix per section: the terrain transform is compared by value against the last one written.
-                    sections.add(new Section(layer, piece, new Matrix4f(view).mul(model)));
+                    sections.add(new Section(layer, built.getGpu().buffer(), piece, new Matrix4f(view).mul(model)));
                 }
             }
         }

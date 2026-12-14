@@ -15,10 +15,10 @@
     ]
   },
   "depends": {
-    "fabricloader": ">=0.19.5",
-    "minecraft": "~26.3",
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.4",
     "java": ">=25",
-    "fabric-api": ">=0.161.0"
+    "fabric-api": ">=0.169.0"
   },
   "mixins": [
     "nexusveil-client.mixins.json"

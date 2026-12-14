@@ -21,8 +21,8 @@ version mismatch silently hands you back to the vanilla path.
 
 Requires JDK 25, and the plugin's `:core` jar in your local Maven repository:
 
-The jar is written to `build/libs/nexusveil-client-<version>.jar`. Install it into a Minecraft 26.3
-Fabric instance with Fabric API >= 0.161.0. `:core` is bundled inside it, so that is the only file
+The jar is written to `build/libs/nexusveil-client-<version>.jar`. Install it into a Minecraft 26.4
+Fabric instance with Fabric loader >= 0.20.0 and Fabric API >= 0.169.0. `:core` is bundled inside it, so that is the only file
 a player needs.
 
 Bumping `:core` means bumping `nexusveil_core_version` in `gradle.properties` **and** republishing

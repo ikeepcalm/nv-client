@@ -1,10 +1,9 @@
 package dev.ua.ikeepcalm.nexusveil.client.fx;
 
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3x2fStack;
 import org.joml.Vector3fc;
@@ -49,7 +48,7 @@ public class ImpactFrame {
         }
     }
 
-    public static void render(GuiGraphicsExtractor ctx, DeltaTracker ignored) {
+    public static void render(GuiGraphicsExtractor ctx) {
         if (anchor == null) {
             return;
         }
@@ -64,7 +63,7 @@ public class ImpactFrame {
         float[] focus = focus(anchor, w, h);
         float reach = Math.max(w, h) * (0.45f + 0.35f * intensity);
         if (frame == 0) {
-            ctx.fill(RenderPipelines.GUI_INVERT, 0, 0, w, h, 0xFFFFFFFF);
+            ctx.fill(GuiPipeline.INVERT, 0, 0, w, h, 0xFFFFFFFF);
             spikes(ctx, focus, reach, 1f, 1f, INK);
             return;
         }

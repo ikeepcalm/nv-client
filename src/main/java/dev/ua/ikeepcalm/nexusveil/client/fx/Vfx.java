@@ -1,6 +1,6 @@
 package dev.ua.ikeepcalm.nexusveil.client.fx;
 
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -58,7 +58,7 @@ public class Vfx {
         draw.dim(0.15f + 0.85f * light);
     }
 
-    public static void draw(LevelRenderContext context) {
+    public static void draw(LevelSubmitContext context) {
         Minecraft minecraft = Minecraft.getInstance();
         if (ACTIVE.isEmpty() || minecraft.level == null) {
             return;

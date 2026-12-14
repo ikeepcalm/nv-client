@@ -115,8 +115,9 @@ Follows the plugin's, not the other Mysterria mods':
 
 ## Sibling repositories
 
-`../coi-client` and `../mystical-weaponry-hud` are the same author's other Fabric mods for the same
-Minecraft version. Use them as **working references for 26.3 idiom** -- how a payload is registered,
+`../coi-client` and `../mystical-weaponry-hud` are the same author's other Fabric mods. They were on 26.3
+when this mod moved to 26.4, so check anything taken from them against 26.4. Use them as **working
+references for client idiom** -- how a payload is registered,
 how world-space geometry is submitted, how a settings screen is built. Do not copy their protocol
 style: both agree a JSON format across two repositories by hand because they have no shared module,
 and this one deliberately does not.

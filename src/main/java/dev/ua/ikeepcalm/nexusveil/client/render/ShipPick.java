@@ -8,7 +8,7 @@ import dev.ua.ikeepcalm.nexusveil.core.physics.ShipPose;
 import dev.ua.ikeepcalm.nexusveil.core.render.ShipDrawTransform;
 import dev.ua.ikeepcalm.nexusveil.core.voxel.VoxelModel;
 import lombok.Data;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -84,7 +84,7 @@ public class ShipPick {
         }
     }
 
-    public static void draw(LevelRenderContext context) {
+    public static void draw(LevelSubmitContext context) {
         Hit current = hit;
         ClientShip ship = current == null ? null : ClientFleet.byHandle(current.getHandle());
         if (ship == null) {

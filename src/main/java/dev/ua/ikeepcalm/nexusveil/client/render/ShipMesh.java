@@ -1,7 +1,6 @@
 package dev.ua.ikeepcalm.nexusveil.client.render;
 
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import lombok.Data;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 
@@ -15,11 +14,16 @@ import java.util.Map;
 public class ShipMesh {
 
     // Owned copies: a MeshData lives in the compiler's reused builder and goes invalid the moment it is reset.
+    // Since 26.4 the bytes are not vertices: one packed record per face, then the table of baked quads those faces
+    // index into, which terrain.vsh pulls from a texel buffer. faceCount is where the one ends and the other begins.
     @Data
     public static class Layer {
-        private final ByteBuffer vertices;
-        private final VertexFormat format;
-        private final int indexCount;
+        private final ByteBuffer data;
+        private final int faceCount;
+
+        public int indexCount() {
+            return this.faceCount * 6;
+        }
     }
 
     @Data
@@ -54,7 +58,7 @@ public class ShipMesh {
             }
             ByteBuffer copy = ByteBuffer.allocateDirect(source.remaining()).order(ByteOrder.nativeOrder());
             copy.put(source.duplicate()).flip();
-            layers.put(entry.getKey(), new Layer(copy, state.format(), state.indexCount()));
+            layers.put(entry.getKey(), new Layer(copy, state.indexCount() / 6));
             count += state.indexCount() / 6;
         }
         if (layers.isEmpty()) {
