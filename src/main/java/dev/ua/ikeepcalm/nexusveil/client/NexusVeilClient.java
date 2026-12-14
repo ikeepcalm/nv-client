@@ -16,15 +16,16 @@ import dev.ua.ikeepcalm.nexusveil.core.net.NvProtocol;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
-import net.minecraft.resources.Identifier;
 
 public class NexusVeilClient implements ClientModInitializer {
 
@@ -59,9 +60,20 @@ public class NexusVeilClient implements ClientModInitializer {
                             command.getSource().sendFeedback(Component.literal(
                                     "NexusVeil: ships handed back to the server for this session."));
                             return 1;
-                        }))));
+                        }))
+                        .then(ClientCommands.literal("prediction")
+                                .then(ClientCommands.literal("on").executes(command -> prediction(command.getSource(), true)))
+                                .then(ClientCommands.literal("off").executes(command -> prediction(command.getSource(), false))))));
         NvLog.LOG.info("NexusVeil Client ready, protocol {}{}", NvProtocol.VERSION,
                 ShipRenderer.available() ? "" : " (renderer unavailable: hulls stay the server's)");
+    }
+
+    private static int prediction(FabricClientCommandSource source, boolean on) {
+        NvSettings.prediction(on);
+        source.sendFeedback(Component.literal(on
+                ? "NexusVeil: hulls are predicted to where the server has them now."
+                : "NexusVeil: hulls are replayed two ticks behind the newest packet, as before C3."));
+        return 1;
     }
 
     private static void tick() {

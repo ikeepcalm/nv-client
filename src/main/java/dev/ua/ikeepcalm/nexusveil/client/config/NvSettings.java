@@ -23,6 +23,12 @@ public class NvSettings {
     private boolean effects = true;
     private boolean impactFrames = true;
     private boolean shake = true;
+    private boolean prediction = true;
+
+    public static void prediction(boolean on) {
+        current.prediction = on;
+        save();
+    }
 
     public static NvSettings get() {
         return current;
@@ -46,6 +52,7 @@ public class NvSettings {
                 settings.effects = !json.has("effects") || json.get("effects").getAsBoolean();
                 settings.impactFrames = !json.has("impact-frames") || json.get("impact-frames").getAsBoolean();
                 settings.shake = !json.has("shake") || json.get("shake").getAsBoolean();
+                settings.prediction = !json.has("prediction") || json.get("prediction").getAsBoolean();
                 if (json.has("heel-scale")) {
                     settings.heelScale = Math.clamp(json.get("heel-scale").getAsDouble(), 0.0, 10.0);
                 }
@@ -64,6 +71,7 @@ public class NvSettings {
         json.addProperty("effects", current.effects);
         json.addProperty("impact-frames", current.impactFrames);
         json.addProperty("shake", current.shake);
+        json.addProperty("prediction", current.prediction);
         try {
             Files.writeString(file(), GSON.toJson(json));
         } catch (IOException e) {

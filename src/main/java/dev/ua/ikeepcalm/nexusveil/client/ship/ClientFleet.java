@@ -10,6 +10,9 @@ import dev.ua.ikeepcalm.nexusveil.core.net.NvGeometry;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipAdd;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipMove;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipRemove;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -71,10 +74,29 @@ public class ClientFleet {
         }
     }
 
+    private static double latencyMs = Double.NaN;
+
     public static void latch() {
+        double oneWayTicks = oneWayTicks();
         for (ClientShip ship : SHIPS.values()) {
-            ship.latch();
+            ship.latch(oneWayTicks);
         }
+    }
+
+    // Half the ping the server reports for us, smoothed: it is refreshed rarely and moves in steps.
+    private static double oneWayTicks() {
+        Minecraft client = Minecraft.getInstance();
+        ClientPacketListener connection = client.getConnection();
+        PlayerInfo info = connection == null || client.player == null ? null : connection.getPlayerInfo(client.player.getUUID());
+        if (info != null) {
+            double sample = info.getLatency();
+            latencyMs = Double.isNaN(latencyMs) ? sample : latencyMs + (sample - latencyMs) * 0.1;
+        }
+        return Double.isNaN(latencyMs) ? 0.0 : latencyMs / 2.0 / 50.0;
+    }
+
+    public static double latencyMs() {
+        return Double.isNaN(latencyMs) ? 0.0 : latencyMs;
     }
 
     public static ClientShip byHandle(int handle) {

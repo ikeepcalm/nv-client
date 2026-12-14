@@ -2,8 +2,9 @@ package dev.ua.ikeepcalm.nexusveil.client;
 
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCarry;
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipClaim;
-import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCollision;
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCollision.Site;
+import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCollision;
+import dev.ua.ikeepcalm.nexusveil.client.config.NvSettings;
 import dev.ua.ikeepcalm.nexusveil.client.net.NvNetworking;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipDrawPass;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipRenderer;
@@ -52,8 +53,15 @@ public class NvStatus {
                 + (ShipRenderer.pending() == 0 ? "" : ", " + ShipRenderer.pending() + " building")
                 + (ShipRenderer.failures() == 0 ? "" : ", " + ShipRenderer.failures() + " FAILED"));
         line(source, "last move", ClientFleet.lastMoveTick() + " (" + ClientFleet.movesReceived() + " received)");
+        line(source, "prediction", NvSettings.get().isPrediction()
+                ? "on, ping %.0f ms".formatted(ClientFleet.latencyMs())
+                : "off (replaying two ticks behind)");
 
         for (ClientShip ship : ClientFleet.all()) {
+            if (NvSettings.get().isPrediction()) {
+                line(source, "  #" + ship.handle() + " lead", "%.1f ticks, correction %.3f blocks".formatted(
+                        ship.lead(), ship.errorBlocks()));
+            }
             line(source, "  #" + ship.handle(), "%s  %s  yaw %.1f  heel %.1f  at %.1f %.1f %.1f".formatted(
                     ship.identity().getName(),
                     ship.drawable() ? "geometry ok" : "no geometry",
