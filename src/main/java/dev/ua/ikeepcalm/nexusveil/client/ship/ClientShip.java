@@ -17,7 +17,6 @@ import java.util.ArrayDeque;
 
 public class ClientShip {
 
-    private static final double REPLAY_DELAY = 2.0;
     private static final int BUFFERED = 8;
     // Prediction (C3): how far past the newest packet a hull may be carried, how fast a correction is absorbed, and
     // how big a correction has to be to be a jump rather than an error, as after a collision stop or a teleport.
@@ -37,7 +36,6 @@ public class ClientShip {
     private VoxelModel model;
     private BlockState[] blockStates;
     private final ArrayDeque<Received> received = new ArrayDeque<>(BUFFERED);
-    private double clock = Double.NaN;
     private ShipPose previous;
     private ShipPose current = ShipPose.upright(ShipTransform.IDENTITY);
     private float roll;
@@ -117,11 +115,7 @@ public class ClientShip {
         if (this.received.isEmpty()) {
             return;
         }
-        if (NvSettings.get().isPrediction()) {
-            predict(oneWayTicks);
-        } else {
-            replay();
-        }
+        predict(oneWayTicks);
         this.ticksSinceNewest++;
     }
 
@@ -172,31 +166,6 @@ public class ClientShip {
         return null;
     }
 
-    private void replay() {
-        double target = this.received.peekLast().getTick() - REPLAY_DELAY;
-        if (Double.isNaN(this.clock) || Math.abs(target - this.clock) > 6.0) {
-            this.clock = target;
-        } else {
-            this.clock += 1.0 + Math.clamp((target - this.clock) * 0.1, -0.2, 0.2);
-        }
-        this.previous = this.previous == null ? sample(this.clock) : this.current;
-        this.current = sample(this.clock);
-    }
-
-    private ShipPose sample(double at) {
-        Received before = null;
-        for (Received entry : this.received) {
-            if (entry.getTick() > at) {
-                if (before == null) {
-                    return entry.getPose();
-                }
-                return ShipPose.lerp(before.getPose(), entry.getPose(), (at - before.getTick()) / (entry.getTick() - before.getTick()));
-            }
-            before = entry;
-        }
-        return before.getPose();
-    }
-
     public ShipPose pose() {
         return this.current;
     }
@@ -229,13 +198,10 @@ public class ClientShip {
         return this.received.isEmpty() ? Vec3d.ZERO : this.received.peekLast().getVelocity();
     }
 
-    // The server tick the current pose was replayed from: what a claim resolved against. A predicted pose has no server
-    // tick of its own, so it answers with the newest one received; AboardEnvelope bounds lag with it, nothing more.
+    // What a claim resolved against. A predicted pose has no server tick of its own, so it answers with the newest one
+    // received; AboardEnvelope bounds lag with it, nothing more.
     public long poseTick() {
-        if (NvSettings.get().isPrediction() || Double.isNaN(this.clock)) {
-            return tick();
-        }
-        return (long) Math.floor(this.clock);
+        return tick();
     }
 
     public double lead() {
