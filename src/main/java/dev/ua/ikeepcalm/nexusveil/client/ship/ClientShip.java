@@ -4,6 +4,7 @@ import dev.ua.ikeepcalm.nexusveil.client.config.NvSettings;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipBlockStates;
 import dev.ua.ikeepcalm.nexusveil.core.math.ShipTransform;
 import dev.ua.ikeepcalm.nexusveil.core.math.Vec3d;
+import dev.ua.ikeepcalm.nexusveil.core.net.NvFittings;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipAdd;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipEdit;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipMove;
@@ -43,6 +44,7 @@ public class ClientShip {
     private float bow;
     private NvShipMove.Entry lastMove;
     private boolean announced;
+    private NvFittings fittings;
     private int ticksSinceNewest;
     private Received basisOlder;
     private Received basisNewer;
@@ -69,6 +71,14 @@ public class ClientShip {
     public void model(VoxelModel model) {
         this.model = model;
         this.blockStates = null;
+    }
+
+    public NvFittings fittings() {
+        return this.fittings;
+    }
+
+    public void fittings(NvFittings fittings) {
+        this.fittings = fittings;
     }
 
     public void edit(NvShipEdit edit) {

@@ -3,9 +3,13 @@ package dev.ua.ikeepcalm.nexusveil.client.ship;
 import dev.ua.ikeepcalm.nexusveil.client.NvLog;
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCarry;
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCollision;
+import dev.ua.ikeepcalm.nexusveil.client.helm.ClientHelm;
 import dev.ua.ikeepcalm.nexusveil.client.net.NvNetworking;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipEffects;
+import dev.ua.ikeepcalm.nexusveil.client.render.ShipFittings;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipRenderer;
+import dev.ua.ikeepcalm.nexusveil.client.sound.ShipSounds;
+import dev.ua.ikeepcalm.nexusveil.core.net.NvFittings;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvGeometry;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipAdd;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipEdit;
@@ -98,6 +102,13 @@ public class ClientFleet {
         ship.model(ASSEMBLER.accept(ship.identity(), part));
     }
 
+    public static void fittings(NvFittings fittings) {
+        ClientShip ship = SHIPS.get(fittings.getHandle());
+        if (ship != null) {
+            ship.fittings(fittings);
+        }
+    }
+
     public static void move(NvShipMove update) {
         lastMoveTick = update.getTick();
         movesReceived++;
@@ -113,6 +124,8 @@ public class ClientFleet {
         ASSEMBLER.forget(removal.getHandle());
         ShipRenderer.forget(removal.getHandle());
         ShipEffects.forget(removal.getHandle());
+        ShipFittings.forget(removal.getHandle());
+        ShipSounds.forget(removal.getHandle());
         ClientShip gone = SHIPS.remove(removal.getHandle());
         if (gone != null) {
             NvLog.LOG.info("Ship {} ({}) left the view: {}",
@@ -184,6 +197,9 @@ public class ClientFleet {
         ShipCollision.clearCache();
         ShipRenderer.clear();
         ShipEffects.clear();
+        ShipFittings.clear();
+        ShipSounds.clear();
+        ClientHelm.clear();
         ASSEMBLER.clear();
         SHIPS.clear();
         lastMoveTick = 0;

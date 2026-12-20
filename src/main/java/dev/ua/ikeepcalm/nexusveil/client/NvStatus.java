@@ -4,8 +4,10 @@ import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCarry;
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipClaim;
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCollision.Site;
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipCollision;
+import dev.ua.ikeepcalm.nexusveil.client.helm.ClientHelm;
 import dev.ua.ikeepcalm.nexusveil.client.net.NvNetworking;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipDrawPass;
+import dev.ua.ikeepcalm.nexusveil.client.render.ShipFittings;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipRenderer;
 import dev.ua.ikeepcalm.nexusveil.client.ship.ClientFleet;
 import dev.ua.ikeepcalm.nexusveil.client.ship.ClientShip;
@@ -54,6 +56,9 @@ public class NvStatus {
         line(source, "last move", ClientFleet.lastMoveTick() + " (" + ClientFleet.movesReceived() + " received)");
         line(source, "edits", ClientFleet.editsApplied() + " applied, " + ClientFleet.editsRefused()
                 + " refetched whole, last re-mesh " + ShipRenderer.lastRemesh());
+        line(source, "fittings", ShipFittings.count() + " chests, signs and the like drawn");
+        line(source, "helm", ClientHelm.current() == null ? "not at a wheel"
+                : ClientHelm.steering() == null ? "display only; the server draws the wheel" : "wheel and arms drawn here");
         line(source, "prediction", "ping %.0f ms".formatted(ClientFleet.latencyMs()));
 
         for (ClientShip ship : ClientFleet.all()) {

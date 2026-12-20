@@ -3,15 +3,20 @@ package dev.ua.ikeepcalm.nexusveil.client.net;
 import dev.ua.ikeepcalm.nexusveil.client.NvLog;
 import dev.ua.ikeepcalm.nexusveil.client.collision.ShipClaim;
 import dev.ua.ikeepcalm.nexusveil.client.config.NvSettings;
+import dev.ua.ikeepcalm.nexusveil.client.helm.ClientHelm;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipEffects;
+import dev.ua.ikeepcalm.nexusveil.client.render.ShipFittings;
 import dev.ua.ikeepcalm.nexusveil.client.ship.ClientFleet;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvAboard;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvCorrect;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvEffect;
+import dev.ua.ikeepcalm.nexusveil.core.net.NvFittings;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvGeometry;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvGeometryRequest;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvHello;
+import dev.ua.ikeepcalm.nexusveil.core.net.NvHelm;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvLeave;
+import dev.ua.ikeepcalm.nexusveil.core.net.NvLid;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvProtocol;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvReady;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipAdd;
@@ -55,6 +60,9 @@ public class NvNetworking {
         clientbound(NvPayloads.SHIP_REMOVE);
         clientbound(NvPayloads.CORRECT);
         clientbound(NvPayloads.EFFECT);
+        clientbound(NvPayloads.HELM);
+        clientbound(NvPayloads.FITTINGS);
+        clientbound(NvPayloads.LID);
 
         receive(NvPayloads.WELCOME, payload -> welcome(NvWelcome.decode(payload)));
         receive(NvPayloads.SHIP_ADD, payload -> ClientFleet.add(NvShipAdd.decode(payload)));
@@ -63,6 +71,9 @@ public class NvNetworking {
         receive(NvPayloads.SHIP_REMOVE, payload -> ClientFleet.remove(NvShipRemove.decode(payload)));
         receive(NvPayloads.GEOMETRY, payload -> ClientFleet.geometry(NvGeometry.decode(payload)));
         receive(NvPayloads.EFFECT, payload -> ShipEffects.play(NvEffect.decode(payload)));
+        receive(NvPayloads.HELM, payload -> ClientHelm.accept(NvHelm.decode(payload)));
+        receive(NvPayloads.FITTINGS, payload -> ClientFleet.fittings(NvFittings.decode(payload)));
+        receive(NvPayloads.LID, payload -> ShipFittings.lid(NvLid.decode(payload)));
         receive(NvPayloads.CORRECT, payload -> ShipClaim.correct(NvCorrect.decode(payload)));
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> hello());

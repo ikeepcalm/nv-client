@@ -30,6 +30,9 @@ public class ReplaySnapshot {
         for (ClientShip ship : ClientFleet.all()) {
             ClientFleet.keep(ship);
             out.accept(packet(NvPayloads.SHIP_ADD, ship.identity().encode()));
+            if (ship.fittings() != null) {
+                out.accept(packet(NvPayloads.FITTINGS, ship.fittings().encode()));
+            }
             if (ship.lastMove() != null) {
                 poses.add(ship.lastMove());
                 tick = Math.max(tick, ship.tick());

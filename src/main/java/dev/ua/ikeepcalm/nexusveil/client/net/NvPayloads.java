@@ -58,4 +58,7 @@ public class NvPayloads {
     public static final CustomPacketPayload.Type<Raw> SHIP_REMOVE = type(NvProtocol.SHIP_REMOVE);
     public static final CustomPacketPayload.Type<Raw> CORRECT = type(NvProtocol.CORRECT);
     public static final CustomPacketPayload.Type<Raw> EFFECT = type(NvProtocol.EFFECT);
+    public static final CustomPacketPayload.Type<Raw> HELM = type(NvProtocol.HELM);
+    public static final CustomPacketPayload.Type<Raw> FITTINGS = type(NvProtocol.FITTINGS);
+    public static final CustomPacketPayload.Type<Raw> LID = type(NvProtocol.LID);
 }

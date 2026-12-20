@@ -1,5 +1,6 @@
 package dev.ua.ikeepcalm.nexusveil.client.collision;
 
+import dev.ua.ikeepcalm.nexusveil.client.helm.ClientHelm;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipRenderer;
 import dev.ua.ikeepcalm.nexusveil.client.ship.ClientFleet;
 import dev.ua.ikeepcalm.nexusveil.client.ship.ClientShip;
@@ -42,7 +43,9 @@ public class ShipCarry {
 
     public static void frame(float partialTick) {
         LocalPlayer player = Minecraft.getInstance().player;
-        ClientShip ship = player == null ? null : aboard(player);
+        // At the wheel he is seated, but the wheel turns with her, so his view has to as well.
+        ClientShip steering = ClientHelm.steering();
+        ClientShip ship = player == null ? null : steering != null ? steering : aboard(player);
         if (ship == null) {
             frameHandle = -1;
             return;

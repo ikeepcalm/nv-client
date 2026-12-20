@@ -23,6 +23,18 @@ public class NvSettings {
     private boolean effects = true;
     private boolean impactFrames = true;
     private boolean shake = true;
+    private boolean sounds = true;
+    private boolean helmView = true;
+
+    public static void sounds(boolean on) {
+        current.sounds = on;
+        save();
+    }
+
+    public static void helmView(boolean on) {
+        current.helmView = on;
+        save();
+    }
 
     public static NvSettings get() {
         return current;
@@ -46,6 +58,8 @@ public class NvSettings {
                 settings.effects = !json.has("effects") || json.get("effects").getAsBoolean();
                 settings.impactFrames = !json.has("impact-frames") || json.get("impact-frames").getAsBoolean();
                 settings.shake = !json.has("shake") || json.get("shake").getAsBoolean();
+                settings.sounds = !json.has("sounds") || json.get("sounds").getAsBoolean();
+                settings.helmView = !json.has("helm-view") || json.get("helm-view").getAsBoolean();
                 if (json.has("heel-scale")) {
                     settings.heelScale = Math.clamp(json.get("heel-scale").getAsDouble(), 0.0, 10.0);
                 }
@@ -64,6 +78,8 @@ public class NvSettings {
         json.addProperty("effects", current.effects);
         json.addProperty("impact-frames", current.impactFrames);
         json.addProperty("shake", current.shake);
+        json.addProperty("sounds", current.sounds);
+        json.addProperty("helm-view", current.helmView);
         try {
             Files.writeString(file(), GSON.toJson(json));
         } catch (IOException e) {

@@ -17,8 +17,10 @@ import dev.ua.ikeepcalm.nexusveil.core.math.Vec3d;
 import dev.ua.ikeepcalm.nexusveil.core.physics.ShipPose;
 import dev.ua.ikeepcalm.nexusveil.core.render.ShipDrawTransform;
 import lombok.Data;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.DynamicGpuData;
+import net.minecraft.client.renderer.DynamicGpuDataStorageMapped;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -32,6 +34,11 @@ import java.util.List;
 
 public class ShipDrawPass {
 
+    private static final int SECTION_CAPACITY = 64;
+
+    // Our own, never DynamicGpuData.writeChunkSections: that closes the instanced buffer vanilla's indirect terrain draw
+    // is still reading, and the game crashes on its next layer. Sodium does not use that buffer, so it hid this.
+    private static DynamicGpuDataStorageMapped<DynamicGpuData.ChunkSectionInfo> sectionData;
     private static boolean broken;
     private static CameraRenderState camera;
     private static long frames;
@@ -51,6 +58,13 @@ public class ShipDrawPass {
 
     public static int batchesLastFrame() {
         return batchesLastFrame;
+    }
+
+    // Before the frame's first pass opens: the buffers may not be turned over while one is.
+    public static void beginFrame(LevelSubmitContext context) {
+        if (sectionData != null) {
+            sectionData.endFrame();
+        }
     }
 
     // The camera of the frame about to draw terrain; read by the draw, which vanilla's own pass calls into.
@@ -120,7 +134,11 @@ public class ShipDrawPass {
             terrain[i] = data.writeTerrainTransform(sections.get(i).getModelView(), atlas.getWidth(0), atlas.getHeight(0));
             maxIndices = Math.max(maxIndices, piece.getIndexCount());
         }
-        GpuBufferSlice[] slices = data.writeChunkSections(infos);
+        if (sectionData == null) {
+            sectionData = new DynamicGpuDataStorageMapped<>("NexusVeil hull sections", DynamicGpuData.CHUNK_SECTION_UBO_SIZE,
+                    GpuBuffer.USAGE_UNIFORM, SECTION_CAPACITY);
+        }
+        GpuBufferSlice[] slices = sectionData.writeData(infos);
 
         RenderSystem.AutoStorageIndexBuffer shared = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         GpuBuffer indices = shared.getBuffer(maxIndices);
