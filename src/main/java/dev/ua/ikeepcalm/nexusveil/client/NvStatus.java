@@ -52,6 +52,8 @@ public class NvStatus {
                 + (ShipRenderer.pending() == 0 ? "" : ", " + ShipRenderer.pending() + " building")
                 + (ShipRenderer.failures() == 0 ? "" : ", " + ShipRenderer.failures() + " FAILED"));
         line(source, "last move", ClientFleet.lastMoveTick() + " (" + ClientFleet.movesReceived() + " received)");
+        line(source, "edits", ClientFleet.editsApplied() + " applied, " + ClientFleet.editsRefused()
+                + " refetched whole, last re-mesh " + ShipRenderer.lastRemesh());
         line(source, "prediction", "ping %.0f ms".formatted(ClientFleet.latencyMs()));
 
         for (ClientShip ship : ClientFleet.all()) {

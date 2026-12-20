@@ -2,6 +2,7 @@ package dev.ua.ikeepcalm.nexusveil.client.render;
 
 import dev.ua.ikeepcalm.nexusveil.client.NvLog;
 import dev.ua.ikeepcalm.nexusveil.client.ship.ClientShip;
+import dev.ua.ikeepcalm.nexusveil.core.voxel.VoxelModel;
 import net.minecraft.client.Minecraft;
 
 import lombok.Data;
@@ -17,9 +18,19 @@ public class ShipRenderer {
     @Data
     public static class Built {
         private final ShipGpu gpu;
-        private final int sections;
-        private final int quads;
-        private final ShipQuads cpu;
+        private final ShipMesh mesh;
+        // The model this answers for: the mesh's own, or a newer one that failed to build and must not be retried.
+        private final VoxelModel model;
+
+        public ShipQuads getCpu() {
+            return this.mesh == null ? null : this.mesh.cpu();
+        }
+    }
+
+    @Data
+    private static class Pending {
+        private final VoxelModel model;
+        private final Future<ShipMesh> mesh;
     }
 
     private static final ShipMesher MESHER = new ShipMesher();
@@ -28,25 +39,32 @@ public class ShipRenderer {
     // One thread: the mesher owns a single SectionCompiler and SectionBufferBuilderPack, neither shareable.
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon().name("nv-mesher").factory());
-    private static final Map<Integer, Future<ShipMesh>> PENDING = new HashMap<>();
+    private static final Map<Integer, Pending> PENDING = new HashMap<>();
 
     private static volatile boolean stale;
     private static volatile long prepareNanos;
     private static volatile long compileNanos;
     private static int meshed;
+    private static String lastRemesh = "none";
 
     public static void mesh(ClientShip ship) {
-        if (HULLS.containsKey(ship.handle()) || PENDING.containsKey(ship.handle()) || !ship.drawable()) {
+        if (PENDING.containsKey(ship.handle()) || !ship.drawable()) {
+            return;
+        }
+        // An edited hull keeps drawing its old mesh until the new one lands, so nothing blinks.
+        Built held = HULLS.get(ship.handle());
+        if (held != null && held.getModel() == ship.model()) {
             return;
         }
         try {
             long started = System.nanoTime();
-            ShipMesher.Job job = MESHER.prepare(ship.model(), ship.transform().getOrigin());
+            ShipMesher.Job job = MESHER.prepare(ship.model(), ship.transform().getOrigin(),
+                    held == null ? null : held.getMesh());
             prepareNanos += System.nanoTime() - started;
             if (job == null) {
                 return;
             }
-            PENDING.put(ship.handle(), WORKER.submit(() -> {
+            PENDING.put(ship.handle(), new Pending(ship.model(), WORKER.submit(() -> {
                 long compiling = System.nanoTime();
                 ShipMesh mesh = MESHER.compile(job);
                 if (Shaders.installed()) {
@@ -58,9 +76,9 @@ public class ShipRenderer {
                 }
                 compileNanos += System.nanoTime() - compiling;
                 return mesh;
-            }));
+            })));
         } catch (RuntimeException | LinkageError e) {
-            fail(ship.handle(), ship.identity().getName(), e);
+            fail(ship.handle(), ship.identity().getName(), ship.model(), e);
         }
     }
 
@@ -80,29 +98,33 @@ public class ShipRenderer {
             return;
         }
         PENDING.entrySet().removeIf(entry -> {
-            if (!entry.getValue().isDone()) {
+            if (!entry.getValue().getMesh().isDone()) {
                 return false;
             }
             try {
-                ShipMesh mesh = entry.getValue().get();
-                int sections = mesh.sectionCount();
-                int quads = mesh.quads();
-                ShipQuads copy = mesh.cpu();
-                HULLS.put(entry.getKey(), new Built(
-                        ShipGpu.upload(mesh, "nexusveil/hull" + entry.getKey()), sections, quads, copy));
+                ShipMesh mesh = entry.getValue().getMesh().get();
+                Built replaced = HULLS.put(entry.getKey(), new Built(
+                        ShipGpu.upload(mesh, "nexusveil/hull" + entry.getKey()), mesh, mesh.model()));
+                FAILURES.remove(entry.getKey());
+                if (replaced != null) {
+                    ShipGpu.closeQuietly(replaced.getGpu());
+                    lastRemesh = "%d section(s) of a hull with %d".formatted(mesh.rebuilt(), mesh.sectionCount());
+                }
                 meshed++;
             } catch (Exception e) {
                 Throwable cause = e.getCause() == null ? e : e.getCause();
-                fail(entry.getKey(), "#" + entry.getKey(), cause);
+                fail(entry.getKey(), "#" + entry.getKey(), entry.getValue().getModel(), cause);
             }
             return true;
         });
     }
 
-    private static void fail(int handle, String name, Throwable e) {
+    private static void fail(int handle, String name, VoxelModel model, Throwable e) {
         NvLog.LOG.error("Could not build hull {}", name, e);
-        // Stored as an empty hull so it is not retried every tick; FAILURES tells it apart from a genuinely empty mesh.
-        HULLS.put(handle, new Built(new ShipGpu(), 0, 0, null));
+        // Stored against the model that failed so it is not retried every tick: the mesh she had before an edit, or an
+        // empty hull, which FAILURES tells apart from a genuinely empty mesh.
+        Built held = HULLS.get(handle);
+        HULLS.put(handle, held == null ? new Built(new ShipGpu(), null, model) : new Built(held.getGpu(), held.getMesh(), model));
         FAILURES.put(handle, e.getClass().getSimpleName()
                 + (e.getMessage() == null ? "" : ": " + e.getMessage()));
     }
@@ -122,9 +144,9 @@ public class ShipRenderer {
 
     public static void forget(int handle) {
         FAILURES.remove(handle);
-        Future<ShipMesh> pending = PENDING.remove(handle);
+        Pending pending = PENDING.remove(handle);
         if (pending != null) {
-            pending.cancel(false);
+            pending.getMesh().cancel(false);
         }
         Built gone = HULLS.remove(handle);
         if (gone != null) {
@@ -136,15 +158,20 @@ public class ShipRenderer {
         HULLS.values().forEach(built -> ShipGpu.closeQuietly(built.getGpu()));
         HULLS.clear();
         FAILURES.clear();
-        PENDING.values().forEach(pending -> pending.cancel(false));
+        PENDING.values().forEach(pending -> pending.getMesh().cancel(false));
         PENDING.clear();
         prepareNanos = 0;
         compileNanos = 0;
         meshed = 0;
+        lastRemesh = "none";
     }
 
     public static int pending() {
         return PENDING.size();
+    }
+
+    public static String lastRemesh() {
+        return lastRemesh;
     }
 
     public static int builtHulls() {
@@ -162,7 +189,7 @@ public class ShipRenderer {
     public static int sections() {
         int count = 0;
         for (Built built : HULLS.values()) {
-            count += built.getSections();
+            count += built.getMesh() == null ? 0 : built.getMesh().sectionCount();
         }
         return count;
     }
@@ -170,7 +197,7 @@ public class ShipRenderer {
     public static int quads() {
         int count = 0;
         for (Built built : HULLS.values()) {
-            count += built.getQuads();
+            count += built.getMesh() == null ? 0 : built.getMesh().quads();
         }
         return count;
     }

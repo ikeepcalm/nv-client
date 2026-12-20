@@ -5,6 +5,7 @@ import dev.ua.ikeepcalm.nexusveil.client.render.ShipBlockStates;
 import dev.ua.ikeepcalm.nexusveil.core.math.ShipTransform;
 import dev.ua.ikeepcalm.nexusveil.core.math.Vec3d;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipAdd;
+import dev.ua.ikeepcalm.nexusveil.core.net.NvShipEdit;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipMove;
 import dev.ua.ikeepcalm.nexusveil.core.physics.HullRoll;
 import dev.ua.ikeepcalm.nexusveil.core.physics.PoseExtrapolation;
@@ -32,7 +33,7 @@ public class ClientShip {
         private final Vec3d velocity;
     }
 
-    private final NvShipAdd identity;
+    private NvShipAdd identity;
     private VoxelModel model;
     private BlockState[] blockStates;
     private final ArrayDeque<Received> received = new ArrayDeque<>(BUFFERED);
@@ -68,6 +69,18 @@ public class ClientShip {
     public void model(VoxelModel model) {
         this.model = model;
         this.blockStates = null;
+    }
+
+    public void edit(NvShipEdit edit) {
+        this.identity = this.identity.edited(edit);
+        model(this.model.withBlocks(edit.getBlocks()));
+    }
+
+    // The server now describes a hull this client does not hold; nothing is announced until it has been fetched.
+    public void replace(NvShipEdit edit) {
+        this.identity = this.identity.edited(edit);
+        model(null);
+        this.announced = false;
     }
 
     public BlockState[] blockStates() {

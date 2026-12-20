@@ -15,6 +15,7 @@ import dev.ua.ikeepcalm.nexusveil.core.net.NvLeave;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvProtocol;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvReady;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipAdd;
+import dev.ua.ikeepcalm.nexusveil.core.net.NvShipEdit;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipMove;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipRemove;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvWelcome;
@@ -58,6 +59,7 @@ public class NvNetworking {
         receive(NvPayloads.WELCOME, payload -> welcome(NvWelcome.decode(payload)));
         receive(NvPayloads.SHIP_ADD, payload -> ClientFleet.add(NvShipAdd.decode(payload)));
         receive(NvPayloads.SHIP_MOVE, payload -> ClientFleet.move(NvShipMove.decode(payload)));
+        receive(NvPayloads.SHIP_EDIT, payload -> ClientFleet.edit(NvShipEdit.decode(payload)));
         receive(NvPayloads.SHIP_REMOVE, payload -> ClientFleet.remove(NvShipRemove.decode(payload)));
         receive(NvPayloads.GEOMETRY, payload -> ClientFleet.geometry(NvGeometry.decode(payload)));
         receive(NvPayloads.EFFECT, payload -> ShipEffects.play(NvEffect.decode(payload)));

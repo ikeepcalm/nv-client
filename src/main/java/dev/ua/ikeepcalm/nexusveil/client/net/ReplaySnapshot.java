@@ -13,7 +13,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 // A Flashback recording starts mid-session, after the handshake and every ship_add it needs; this replays them into
-// each snapshot so playback rebuilds the fleet. Geometry is not written: the replaying client reads its own cache.
+// each snapshot so playback rebuilds the fleet. Geometry is not written: the replaying client reads its own cache, so an
+// edited hull, which was never downloaded whole, is put there first.
 public class ReplaySnapshot {
 
     private ReplaySnapshot() {
@@ -27,6 +28,7 @@ public class ReplaySnapshot {
         List<NvShipMove.Entry> poses = new ArrayList<>();
         long tick = 0;
         for (ClientShip ship : ClientFleet.all()) {
+            ClientFleet.keep(ship);
             out.accept(packet(NvPayloads.SHIP_ADD, ship.identity().encode()));
             if (ship.lastMove() != null) {
                 poses.add(ship.lastMove());

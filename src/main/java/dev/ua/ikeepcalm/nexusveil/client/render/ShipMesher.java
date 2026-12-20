@@ -2,6 +2,7 @@ package dev.ua.ikeepcalm.nexusveil.client.render;
 
 import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.ua.ikeepcalm.nexusveil.core.math.Vec3d;
+import dev.ua.ikeepcalm.nexusveil.core.voxel.ChangedSections;
 import dev.ua.ikeepcalm.nexusveil.core.voxel.ShipLightField;
 import dev.ua.ikeepcalm.nexusveil.core.voxel.VoxelModel;
 import lombok.Data;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.client.renderer.chunk.SectionCompiler;
 import net.minecraft.client.renderer.chunk.SectionCopy;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -20,13 +22,14 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 public class ShipMesher {
 
-    private static final int SECTION = 16;
+    private static final int SECTION = ChangedSections.SECTION;
 
     @Data
     private static class Task {
@@ -34,11 +37,16 @@ public class ShipMesher {
         private final int localY;
         private final int localZ;
         private final SectionPos at;
-        private final RenderSectionRegion region;
+        private final SectionCopy[] neighbourhood;
     }
 
     @Data
     public static class Job {
+        private final ClientLevel level;
+        private final VoxelModel model;
+        private final BlockState[] states;
+        private final Vec3i anchor;
+        private final ShipMesh previous;
         private final List<Task> tasks;
     }
 
@@ -51,7 +59,8 @@ public class ShipMesher {
         this.compiler = null;
     }
 
-    public Job prepare(VoxelModel model, Vec3d worldOrigin) {
+    // With a previous mesh of the same hull, only the sections an edit changed are compiled; pass null to build it all.
+    public Job prepare(VoxelModel model, Vec3d worldOrigin, ShipMesh previous) {
         Minecraft client = Minecraft.getInstance();
         ClientLevel level = client.level;
         if (level == null) {
@@ -67,42 +76,58 @@ public class ShipMesher {
         }
         BlockState[] states = ShipBlockStates.resolve(model.palette());
 
-        // Anchored at the hull's real position so the sky lights it, and snapped down to a section
-        // boundary: an unaligned anchor offsets the whole drawn hull by the remainder.
-        int anchorX = align((int) Math.floor(worldOrigin.getX()));
-        int anchorY = align(clampY(level, (int) Math.floor(worldOrigin.getY()), model.sizeY()));
-        int anchorZ = align((int) Math.floor(worldOrigin.getZ()));
-        if (anchorY < level.getMinY()) {
-            anchorY += SECTION;
-        }
+        ShipMesh reusable = previous != null && previous.model().sameSize(model) ? previous : null;
+        Vec3i anchor = reusable == null ? anchor(level, model, worldOrigin) : reusable.anchor();
+        int anchorX = anchor.getX();
+        int anchorY = anchor.getY();
+        int anchorZ = anchor.getZ();
 
         Map<Long, LevelChunk> chunks = load(level, model, states, anchorX, anchorY, anchorZ);
-        ShipLightField light = lightField(model, states);
-        int[] anchor = {anchorX, anchorY, anchorZ};
         // One SectionCopy per section, not per neighbourhood: each duplicates a whole PalettedContainer.
         Map<Long, SectionCopy> copies = new HashMap<>();
 
         List<Task> tasks = new ArrayList<>();
-        for (int sz = 0; sz < ceilDiv(model.sizeZ()); sz++) {
-            for (int sy = 0; sy < ceilDiv(model.sizeY()); sy++) {
-                for (int sx = 0; sx < ceilDiv(model.sizeX()); sx++) {
+        for (int sz = 0; sz < ChangedSections.count(model.sizeZ()); sz++) {
+            for (int sy = 0; sy < ChangedSections.count(model.sizeY()); sy++) {
+                for (int sx = 0; sx < ChangedSections.count(model.sizeX()); sx++) {
                     SectionPos at = SectionPos.of(
                             (anchorX >> 4) + sx, (anchorY >> 4) + sy, (anchorZ >> 4) + sz);
                     tasks.add(new Task(sx * SECTION, sy * SECTION, sz * SECTION, at,
-                            region(level, chunks, copies, at, light, anchor, model)));
+                            neighbourhood(level, chunks, copies, at)));
                 }
             }
         }
-        return new Job(tasks);
+        return new Job(level, model, states, anchor, reusable, tasks);
+    }
+
+    // At the hull's real position so the sky lights it, and snapped down to a section boundary: an unaligned anchor
+    // offsets the whole drawn hull by the remainder.
+    private static Vec3i anchor(ClientLevel level, VoxelModel model, Vec3d worldOrigin) {
+        int y = align(clampY(level, (int) Math.floor(worldOrigin.getY()), model.sizeY()));
+        return new Vec3i(align((int) Math.floor(worldOrigin.getX())), y < level.getMinY() ? y + SECTION : y,
+                align((int) Math.floor(worldOrigin.getZ())));
     }
 
     public ShipMesh compile(Job job) {
-        ShipMesh mesh = new ShipMesh();
+        VoxelModel model = job.getModel();
+        ShipLightField light = lightField(model, job.getStates());
+        ShipMesh previous = job.getPrevious();
+        BitSet changed = previous == null ? null
+                : ChangedSections.between(previous.model(), previous.light(), model, light);
+        ShipMesh mesh = new ShipMesh(model, light, job.getAnchor());
         // Read once: a resource reload may null the field on the main thread while this runs.
         SectionCompiler compiler = this.compiler;
         for (Task task : job.getTasks()) {
+            if (changed != null && !changed.get(ChangedSections.index(model, task.getLocalX() / SECTION,
+                    task.getLocalY() / SECTION, task.getLocalZ() / SECTION))) {
+                ShipMesh.Section kept = previous.section(task.getLocalX(), task.getLocalY(), task.getLocalZ());
+                if (kept != null) {
+                    mesh.keep(kept);
+                }
+                continue;
+            }
             SectionCompiler.Results results = compiler.compile(
-                    task.getAt(), task.getRegion(), VertexSorting.DISTANCE_TO_ORIGIN, this.buffers);
+                    task.getAt(), region(job, task, light), VertexSorting.DISTANCE_TO_ORIGIN, this.buffers);
             try {
                 mesh.add(task.getLocalX(), task.getLocalY(), task.getLocalZ(), results.renderedLayers);
             } finally {
@@ -113,9 +138,8 @@ public class ShipMesher {
     }
 
     // Neighbours outside the hull must be real air sections: an absent one stops the outer planking faces drawing.
-    private RenderSectionRegion region(ClientLevel level, Map<Long, LevelChunk> chunks,
-                                       Map<Long, SectionCopy> copies, SectionPos centre,
-                                       ShipLightField light, int[] anchor, VoxelModel model) {
+    private SectionCopy[] neighbourhood(ClientLevel level, Map<Long, LevelChunk> chunks,
+                                        Map<Long, SectionCopy> copies, SectionPos centre) {
         SectionCopy[] sections = new SectionCopy[RenderSectionRegion.SIZE
                 * RenderSectionRegion.SIZE * RenderSectionRegion.SIZE];
         int minX = centre.x() - RenderSectionRegion.RADIUS;
@@ -134,7 +158,16 @@ public class ShipMesher {
                 }
             }
         }
-        return new ShipLitRegion(level, minX, minY, minZ, sections, light, anchor[0], anchor[1], anchor[2],
+        return sections;
+    }
+
+    private static RenderSectionRegion region(Job job, Task task, ShipLightField light) {
+        SectionPos centre = task.getAt();
+        VoxelModel model = job.getModel();
+        Vec3i anchor = job.getAnchor();
+        return new ShipLitRegion(job.getLevel(), centre.x() - RenderSectionRegion.RADIUS,
+                centre.y() - RenderSectionRegion.RADIUS, centre.z() - RenderSectionRegion.RADIUS,
+                task.getNeighbourhood(), light, anchor.getX(), anchor.getY(), anchor.getZ(),
                 model.sizeX(), model.sizeY(), model.sizeZ());
     }
 
@@ -203,9 +236,5 @@ public class ShipMesher {
 
     private static int align(int value) {
         return (value >> 4) << 4;
-    }
-
-    private static int ceilDiv(int size) {
-        return (size + SECTION - 1) / SECTION;
     }
 }

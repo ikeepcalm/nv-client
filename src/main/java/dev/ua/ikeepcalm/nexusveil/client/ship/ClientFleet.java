@@ -8,8 +8,10 @@ import dev.ua.ikeepcalm.nexusveil.client.render.ShipEffects;
 import dev.ua.ikeepcalm.nexusveil.client.render.ShipRenderer;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvGeometry;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipAdd;
+import dev.ua.ikeepcalm.nexusveil.core.net.NvShipEdit;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipMove;
 import dev.ua.ikeepcalm.nexusveil.core.net.NvShipRemove;
+import dev.ua.ikeepcalm.nexusveil.core.voxel.GeometryCodec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -27,6 +29,8 @@ public class ClientFleet {
 
     private static long lastMoveTick;
     private static long movesReceived;
+    private static long editsApplied;
+    private static long editsRefused;
 
     private ClientFleet() {
     }
@@ -38,9 +42,51 @@ public class ClientFleet {
                 identity.getHandle(), identity.getName(), identity.getSizeX(), identity.getSizeY(),
                 identity.getSizeZ(), identity.getSolidCount(), identity.getDigest());
 
+        fetch(ship);
+    }
+
+    private static void fetch(ClientShip ship) {
+        NvShipAdd identity = ship.identity();
+        ASSEMBLER.forget(identity.getHandle());
         ship.model(ASSEMBLER.cached(identity));
+        if (!ship.drawable()) {
+            ShipRenderer.forget(identity.getHandle());
+        }
         // Asked for even on a cache hit: the digest we send is what stops an edited hull drawing stale.
         NvNetworking.requestGeometry(identity.getHandle(), CACHE.digestOf(identity.getDigest()));
+    }
+
+    // The new model is enough: collision reads it at once, and the renderer re-meshes a hull whose model has changed.
+    public static void edit(NvShipEdit edit) {
+        ClientShip ship = SHIPS.get(edit.getHandle());
+        if (ship == null) {
+            return;
+        }
+        if (ship.drawable() && ship.identity().getDigest().equals(edit.getBase())) {
+            ship.edit(edit);
+            editsApplied++;
+            return;
+        }
+        editsRefused++;
+        NvLog.LOG.warn("Ship {} was edited from a hull this client does not hold; fetching it whole", edit.getHandle());
+        ship.replace(edit);
+        NvNetworking.ready(edit.getHandle(), false);
+        fetch(ship);
+    }
+
+    public static void keep(ClientShip ship) {
+        if (ship.drawable() && !CACHE.has(ship.identity().getDigest())) {
+            CACHE.write(ship.identity().getDigest(), GeometryCodec.encodePalette(ship.model().palette().entries()),
+                    GeometryCodec.encodeIndices(ship.model()));
+        }
+    }
+
+    public static long editsApplied() {
+        return editsApplied;
+    }
+
+    public static long editsRefused() {
+        return editsRefused;
     }
 
     public static void geometry(NvGeometry part) {
@@ -142,5 +188,7 @@ public class ClientFleet {
         SHIPS.clear();
         lastMoveTick = 0;
         movesReceived = 0;
+        editsApplied = 0;
+        editsRefused = 0;
     }
 }
