@@ -93,7 +93,7 @@ Follows the plugin's, not the other Mysterria mods':
 - **Comments are rare and load-bearing.** Not what the code does -- why it is correct in a way that
   is not locally obvious, and what a well-meaning edit would break. If you cannot name the edit a
   comment protects against, delete it.
-- Java 25. Records, sealed types and pattern-matching `switch` are preferred.
+- Java 25. Lombok classes instead of records (the `java-style` skill); sealed types and pattern-matching `switch` are fine.
 - `this.` on instance field access.
 - Fail visibly, never silently: a payload that cannot be read disables the mod for the session and
   hands the ships back, rather than logging once a tick forever.
